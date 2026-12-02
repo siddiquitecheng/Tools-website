@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo, useSyncExternalStore } from "react";
 import QRCode from "qrcode";
 import bwipjs from "bwip-js";
-import { Input, Button, ResultPanel, Slider, Toggle, Textarea } from "@/components/ui";
+import { Input, Button, ResultPanel, Select, Slider, Toggle, Textarea } from "@/components/ui";
 
 // 1. QR Code Generator
 export const QrCodeGeneratorTool: React.FC = () => {
@@ -46,23 +46,48 @@ export const QrCodeGeneratorTool: React.FC = () => {
 // 2. Barcode Generator
 export const BarcodeGeneratorTool: React.FC = () => {
   const [text, setText] = useState("123456789012");
+  const [format, setFormat] = useState("code128");
+  const renderOptions: bwipjs.RenderOptions = { bcid: format, text, scale: 3, height: 10, includetext: true, textxalign: "center" };
   const barcode = useMemo(() => {
     if (!text) return { url: "", error: null };
     // Code 128 encodes byte characters, not Unicode code points such as emoji.
-    if (Array.from(text).some((character) => character.codePointAt(0)! > 255)) {
+    if (format === "code128" && Array.from(text).some((character) => character.codePointAt(0)! > 255)) {
       return { url: "", error: "Code 128 supports byte characters only. Remove unsupported Unicode characters." };
     }
     try {
-      const svg = (bwipjs as typeof bwipjs & { toSVG: (options: bwipjs.RenderOptions) => string }).toSVG({ bcid: "code128", text, scale: 3, height: 10, includetext: true, textxalign: "center" });
+      const svg = (bwipjs as typeof bwipjs & { toSVG: (options: bwipjs.RenderOptions) => string }).toSVG(renderOptions);
       return { url: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, error: null };
     } catch (err) {
       return { url: "", error: err instanceof Error ? err.message : "Unable to generate barcode" };
     }
-  }, [text]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text, format]);
+
+  const downloadPng = () => {
+    try {
+      const canvas = document.createElement("canvas");
+      (bwipjs as typeof bwipjs & { toCanvas: (canvas: HTMLCanvasElement, options: bwipjs.RenderOptions) => void }).toCanvas(canvas, renderOptions);
+      const link = document.createElement("a");
+      link.href = canvas.toDataURL("image/png");
+      link.download = "barcode.png";
+      link.click();
+    } catch {
+      // The on-screen error already explains why this barcode cannot render.
+    }
+  };
 
   return (
     <div className="space-y-6">
       <Input label="Barcode Data" value={text} onChange={(e) => setText(e.target.value)} />
+      <Select
+        label="Barcode Format"
+        value={format}
+        onChange={(e) => setFormat(e.target.value)}
+        options={[
+          { value: "code128", label: "Code 128 (text and numbers)" },
+          { value: "ean13", label: "EAN-13 (12 or 13 digits)" },
+        ]}
+      />
 
       <div className="flex flex-col items-center justify-center p-6 rounded-[14px] bg-[var(--surface-sunk)] border border-[var(--line)] min-h-[160px]">
         {barcode.error ? (
@@ -72,7 +97,12 @@ export const BarcodeGeneratorTool: React.FC = () => {
           <img src={barcode.url || undefined} alt="Generated barcode" className="max-w-full bg-white p-4 rounded-[10px]" />
         )}
       </div>
-      {!barcode.error && barcode.url && <a href={barcode.url} download="barcode.svg" className="inline-flex rounded-[10px] bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white">Download SVG</a>}
+      {!barcode.error && barcode.url && (
+        <div className="flex gap-3">
+          <a href={barcode.url} download="barcode.svg" className="inline-flex rounded-[10px] bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white">Download SVG</a>
+          <button type="button" onClick={downloadPng} className="inline-flex rounded-[10px] bg-[var(--accent)] px-4 py-2 text-sm font-semibold text-white">Download PNG</button>
+        </div>
+      )}
     </div>
   );
 };

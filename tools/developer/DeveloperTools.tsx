@@ -274,7 +274,7 @@ export const UuidGeneratorTool: React.FC = () => {
 
 // 8. Hash / MD5 / SHA-256 Generators
 export const HashGeneratorTool: React.FC = () => {
-  const [input, setInput] = useState("Antigravity Toolbox");
+  const [input, setInput] = useState("");
   const [md5, setMd5] = useState("");
   const [sha1, setSha1] = useState("");
   const [sha256, setSha256] = useState("");
@@ -299,7 +299,7 @@ export const HashGeneratorTool: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <Textarea label="Text Input" value={input} onChange={(e) => setInput(e.target.value)} rows={4} />
+      <Textarea label="Text Input" value={input} onChange={(e) => setInput(e.target.value)} rows={4} placeholder="Enter the text to hash…" />
       <Button variant="primary" onClick={computeHashes}>Compute Hashes</Button>
 
       <div className="space-y-4">

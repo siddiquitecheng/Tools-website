@@ -120,15 +120,31 @@ export const WeightConverterTool: React.FC = () => {
 // 3. Temperature Converter
 export const TemperatureConverterTool: React.FC = () => {
   const [val, setVal] = useState("25");
+  const [fromUnit, setFromUnit] = useState("c");
 
-  const celsius = Number(val);
+  const input = Number(val);
+  const celsius = fromUnit === "f" ? ((input - 32) * 5) / 9 : fromUnit === "k" ? input - 273.15 : input;
   const fahrenheit = (celsius * 9) / 5 + 32;
   const kelvin = celsius + 273.15;
+
+  const units = [
+    { label: "Celsius (°C)", id: "c" },
+    { label: "Fahrenheit (°F)", id: "f" },
+    { label: "Kelvin (K)", id: "k" },
+  ];
 
   const valid = finiteInput(val) && celsius >= -273.15 && [celsius, fahrenheit, kelvin].every(Number.isFinite);
   return (
     <div className="space-y-6">
-      <Input label="Temperature in Celsius (°C)" type="number" value={val} onChange={(e) => setVal(e.target.value)} />
+      <div className="grid sm:grid-cols-2 gap-4">
+        <Input label="Temperature" type="number" value={val} onChange={(e) => setVal(e.target.value)} />
+        <Select
+          label="From Unit"
+          value={fromUnit}
+          onChange={(e) => setFromUnit(e.target.value)}
+          options={units.map((u) => ({ value: u.id, label: u.label }))}
+        />
+      </div>
 
       {valid ? (
       <div className="grid grid-cols-3 gap-4 text-center">
@@ -151,25 +167,98 @@ export const TemperatureConverterTool: React.FC = () => {
 };
 
 // 4. Binary Converter
+type DataFormat = "text" | "binary" | "hex" | "decimal";
+
+const dataFormats: { label: string; id: DataFormat }[] = [
+  { label: "Text", id: "text" },
+  { label: "Binary (Base 2)", id: "binary" },
+  { label: "Hexadecimal (Base 16)", id: "hex" },
+  { label: "Decimal (Base 10)", id: "decimal" },
+];
+
+// Converts between text (as UTF-8 bytes), binary, hex and a whole decimal
+// number. Returns either the converted output or a user-facing error.
+function convertDataFormat(input: string, from: DataFormat, to: DataFormat): { output: string; error?: string } {
+  const trimmed = input.trim();
+  if (!trimmed) return { output: "" };
+
+  // Decimal input is a single whole number, not a byte sequence.
+  if (from === "decimal") {
+    if (!/^\d+$/.test(trimmed)) return { output: "", error: "Enter a whole decimal number (digits 0-9 only)." };
+    const value = BigInt(trimmed);
+    if (to === "decimal") return { output: value.toString(10) };
+    if (to === "binary") return { output: value.toString(2) };
+    if (to === "hex") return { output: value.toString(16).toUpperCase() };
+    if (value > BigInt(0x10ffff)) return { output: "", error: "That number is too large to show as a single character. Convert it to binary or hex instead." };
+    return { output: String.fromCodePoint(Number(value)) };
+  }
+
+  // Parse the input into bytes for text, binary and hex sources.
+  let bytes: Uint8Array;
+  if (from === "text") {
+    bytes = new TextEncoder().encode(input);
+  } else if (from === "binary") {
+    const bits = input.replace(/\s+/g, "");
+    if (!/^[01]+$/.test(bits)) return { output: "", error: "Binary input may contain only 0s and 1s." };
+    if (to === "decimal") return { output: BigInt(`0b${bits}`).toString(10) };
+    if (bits.length % 8 !== 0) return { output: "", error: "Binary input must be in complete 8-bit groups to convert to text or hex." };
+    bytes = new Uint8Array(bits.match(/.{8}/g)!.map((group) => parseInt(group, 2)));
+  } else {
+    const digits = input.replace(/\s+/g, "");
+    if (!/^[0-9a-fA-F]+$/.test(digits)) return { output: "", error: "Hex input may contain only the digits 0-9 and letters A-F." };
+    if (to === "decimal") return { output: BigInt(`0x${digits}`).toString(10) };
+    if (digits.length % 2 !== 0) return { output: "", error: "Hex input must have an even number of digits (two per byte)." };
+    bytes = new Uint8Array(digits.match(/.{2}/g)!.map((pair) => parseInt(pair, 16)));
+  }
+
+  if (to === "text") {
+    try {
+      return { output: new TextDecoder("utf-8", { fatal: true }).decode(bytes) };
+    } catch {
+      return { output: "", error: "Those bytes are not valid UTF-8 text." };
+    }
+  }
+  if (to === "binary") return { output: Array.from(bytes, (byte) => byte.toString(2).padStart(8, "0")).join(" ") };
+  if (to === "hex") return { output: Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(" ") };
+  const hexValue = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return { output: hexValue ? BigInt(`0x${hexValue}`).toString(10) : "0" };
+}
+
 export const BinaryConverterTool: React.FC = () => {
   const [text, setText] = useState("Hello");
+  const [fromFormat, setFromFormat] = useState<DataFormat>("text");
+  const [toFormat, setToFormat] = useState<DataFormat>("binary");
 
-  const bytes = new TextEncoder().encode(text);
-  const binary = Array.from(bytes, (byte) => byte.toString(2).padStart(8, "0")).join(" ");
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(" ");
+  const { output, error } = convertDataFormat(text, fromFormat, toFormat);
+  const toLabel = dataFormats.find((f) => f.id === toFormat)?.label ?? "Output";
 
   return (
     <div className="space-y-6">
-      <Input label="Input Text" value={text} onChange={(e) => setText(e.target.value)} />
+      <Input label="Input Value" value={text} onChange={(e) => setText(e.target.value)} />
 
-      <p>Text is encoded as UTF-8 bytes; each binary group is exactly eight bits.</p>
-      <ResultPanel title="Binary (Base 2)" status="live" copyValue={binary}>
-        <pre className="font-mono text-xs break-all whitespace-pre-wrap">{binary}</pre>
-      </ResultPanel>
+      <div className="grid sm:grid-cols-2 gap-4">
+        <Select
+          label="From Format"
+          value={fromFormat}
+          onChange={(e) => setFromFormat(e.target.value as DataFormat)}
+          options={dataFormats.map((f) => ({ value: f.id, label: f.label }))}
+        />
+        <Select
+          label="To Format"
+          value={toFormat}
+          onChange={(e) => setToFormat(e.target.value as DataFormat)}
+          options={dataFormats.map((f) => ({ value: f.id, label: f.label }))}
+        />
+      </div>
 
-      <ResultPanel title="Hexadecimal (Base 16)" status="live" copyValue={hex}>
-        <pre className="font-mono text-xs break-all whitespace-pre-wrap">{hex}</pre>
-      </ResultPanel>
+      {fromFormat === "text" && <p>Text is encoded as UTF-8 bytes; each binary group is exactly eight bits.</p>}
+      {error ? (
+        <p role="alert">{error}</p>
+      ) : (
+        <ResultPanel title={toLabel} status="live" copyValue={output}>
+          <pre className="font-mono text-xs break-all whitespace-pre-wrap">{output}</pre>
+        </ResultPanel>
+      )}
     </div>
   );
 };
@@ -177,6 +266,7 @@ export const BinaryConverterTool: React.FC = () => {
 // 5. Roman Numeral Converter
 export const RomanNumeralConverterTool: React.FC = () => {
   const [num, setNum] = useState("2026");
+  const [direction, setDirection] = useState("toRoman");
 
   const toRoman = (n: number) => {
     if (n < 1 || n > 3999) return "Enter number between 1 and 3999";
@@ -205,18 +295,59 @@ export const RomanNumeralConverterTool: React.FC = () => {
     return roman;
   };
 
-  const valid = finiteInput(num) && Number.isInteger(Number(num)) && Number(num) >= 1 && Number(num) <= 3999;
-  const roman = valid ? toRoman(Number(num)) : "";
+  // Strict standard-form validation: rejects things like "IIII", "ABC" or
+  // "MMMM" instead of silently returning a wrong number.
+  const fromRoman = (value: string): number | null => {
+    const normalized = value.trim().toUpperCase();
+    if (!normalized || !/^M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/.test(normalized)) return null;
+    const values: Record<string, number> = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 };
+    let total = 0;
+    for (let i = 0; i < normalized.length; i++) {
+      const current = values[normalized[i]];
+      const next = values[normalized[i + 1]] ?? 0;
+      total += current < next ? -current : current;
+    }
+    return total;
+  };
+
+  const valid = direction === "toRoman"
+    ? finiteInput(num) && Number.isInteger(Number(num)) && Number(num) >= 1 && Number(num) <= 3999
+    : num.trim() !== "" && fromRoman(num) !== null;
+  const roman = direction === "toRoman" && valid ? toRoman(Number(num)) : "";
+  const number = direction === "toNumber" && valid ? String(fromRoman(num)) : "";
 
   return (
     <div className="space-y-6">
-      <Input label="Integer (1 - 3999)" type="number" min={1} max={3999} value={num} onChange={(e) => setNum(e.target.value)} />
+      <Select
+        label="Direction"
+        value={direction}
+        onChange={(e) => setDirection(e.target.value)}
+        options={[
+          { value: "toRoman", label: "Number → Roman Numeral" },
+          { value: "toNumber", label: "Roman Numeral → Number" },
+        ]}
+      />
+      {direction === "toRoman" ? (
+        <Input label="Integer (1 - 3999)" type="number" min={1} max={3999} value={num} onChange={(e) => setNum(e.target.value)} />
+      ) : (
+        <Input label="Roman Numeral (e.g. MMXXVI)" value={num} onChange={(e) => setNum(e.target.value)} />
+      )}
 
       {valid ? (
-      <ResultPanel title="Roman Numeral Output" status="live" copyValue={roman}>
-        <span className="font-mono text-4xl font-bold tracking-widest text-[var(--accent)]">{roman}</span>
-      </ResultPanel>
-      ) : <p role="alert">Enter a whole number from 1 to 3999.</p>}
+        direction === "toRoman" ? (
+          <ResultPanel title="Roman Numeral Output" status="live" copyValue={roman}>
+            <span className="font-mono text-4xl font-bold tracking-widest text-[var(--accent)]">{roman}</span>
+          </ResultPanel>
+        ) : (
+          <ResultPanel title="Number Output" status="live" copyValue={number}>
+            <span className="font-mono text-4xl font-bold tracking-widest text-[var(--accent)]">{number}</span>
+          </ResultPanel>
+        )
+      ) : direction === "toRoman" ? (
+        <p role="alert">Enter a whole number from 1 to 3999.</p>
+      ) : (
+        <p role="alert">Enter a valid Roman numeral using the letters I, V, X, L, C, D and M in standard form (for example MMXXVI).</p>
+      )}
     </div>
   );
 };
