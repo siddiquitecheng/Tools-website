@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Instrument_Sans } from "next/font/google";
 import localFont from "next/font/local";
+import Script from "next/script";
 
 import { Footer } from "@/components/layout/Footer";
 import { Header } from "@/components/layout/Header";
@@ -60,6 +61,18 @@ export default function RootLayout({
           </div>
           <ScrollFx />
         </ToastProvider>
+        <Script
+          src="https://www.googletagmanager.com/gtag/js?id=G-T2XCEEL46T"
+          strategy="afterInteractive"
+        />
+        <Script id="google-analytics" strategy="afterInteractive">
+          {`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+            gtag('config', 'G-T2XCEEL46T');
+          `}
+        </Script>
       </body>
     </html>
   );
