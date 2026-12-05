@@ -50,6 +50,13 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${display.variable} ${body.variable} ${mono.variable} h-full antialiased`}
     >
+      <head>
+        <script
+          async
+          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-1365370064658963"
+          crossOrigin="anonymous"
+        />
+      </head>
       <body
         className={`${body.className} min-h-full bg-[var(--bg)] text-[var(--ink)]`}
       >
