@@ -227,8 +227,8 @@ export const tools: Tool[] = [
   t("temperature-converter", "Temperature Converter", "converters", "client", "Convert temperature units instantly.", ["temperature", "converter", "units"]),
   t("time-zone-converter", "Time Zone Converter", "converters", "client", "Convert time across global zones.", ["timezone", "converter", "time"]),
   t("data-storage-converter", "Data Storage Converter", "converters", "client", "Convert bits, bytes, and storage units.", ["data", "storage", "converter"]),
-  t("binary-converter", "Binary Converter", "converters", "client", "Convert between text, binary, hex, and decimal.", ["binary", "hex", "converter"]),
-  t("roman-numeral-converter", "Roman Numeral Converter", "converters", "client", "Convert numbers to and from Roman numerals.", ["roman", "numeral", "converter"]),
+  t("binary-converter", "Binary Converter", "converters", "client", "Convert between text, binary, hex, and decimal.", ["binary", "hex", "converter"], { featured: true }),
+  t("roman-numeral-converter", "Roman Numeral Converter", "converters", "client", "Convert numbers to and from Roman numerals.", ["roman", "numeral", "converter"], { featured: true }),
 
   t("age-calculator", "Age Calculator", "calculators", "client", "Calculate age in years, months, and days.", ["age", "calculator", "date"]),
   t("bmi-calculator", "BMI Calculator", "calculators", "client", "Calculate body mass index and category.", ["bmi", "calculator", "health"]),
@@ -265,7 +265,15 @@ export const tools: Tool[] = [
 
 export const toolCount = tools.length;
 
-export const featuredTools = tools.filter((tool) => tool.featured).slice(0, 12);
+// Homepage "Popular tools": the two converters with the strongest search
+// demand lead the list, then the remaining featured tools in list order.
+const featuredPriority = ["roman-numeral-converter", "binary-converter"];
+export const featuredTools = [
+  ...featuredPriority
+    .map((id) => tools.find((tool) => tool.id === id))
+    .filter((tool): tool is Tool => Boolean(tool)),
+  ...tools.filter((tool) => tool.featured && !featuredPriority.includes(tool.id)),
+].slice(0, 12);
 export const newTools = tools.filter((tool) => tool.new).slice(0, 6);
 
 export function getToolById(id: string) {

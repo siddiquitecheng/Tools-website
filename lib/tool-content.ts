@@ -831,11 +831,11 @@ export const toolContent: Record<string, PdfToolContent> = {
   },
   "binary-converter": {
     aboutText:
-      "Binary Converter switches a value between text, binary, hexadecimal and decimal, showing how the same data looks in each system: every character is assigned a numeric code, and that number written in binary is why the same letter always produces the same pattern of ones and zeros. Hexadecimal — sixteen digits — is the compact way to write binary, which is why it appears in color codes, memory addresses and data dumps. Students use it to check number-system homework, developers to decode values from logs and protocol dumps. Convert the result back to check it matches. It runs in your browser; your values never leave your device.",
+      "Binary Converter switches a value between text, binary, hexadecimal and decimal, showing how the same data looks in each system: every character is assigned a numeric code, and that number written in binary is why the same letter always produces the same pattern of ones and zeros. Hexadecimal — sixteen digits — is the compact way to write binary, which is why it appears in color codes, memory addresses and data dumps. Students use it to check number-system homework, developers to decode values from logs and protocol dumps. Below the converter you will find worked examples (10 in binary is 1010, 255 is 11111111), a powers-of-two table, a decimal-binary-hex table for 0 to 32, and an ASCII table of letters and digits in binary. Convert the result back to check it matches. It runs in your browser; your values never leave your device.",
     steps: [
       { title: "Enter your value", description: "Type or paste a value in text, binary, hex or decimal form. Keep inputs short while learning, so the output stays easy to follow." },
       { title: "Choose both formats", description: "Pick the format you are converting from and the one you want to convert to." },
-      { title: "Read the converted value", description: "Compare the equivalent forms side by side until the relationship between them clicks." },
+      { title: "Read the converted value", description: "Compare the equivalent forms side by side until the relationship between them clicks. The worked examples and tables below the converter show the place values behind answers like 10 = 1010." },
       { title: "Check by converting back", description: "Convert the result back to the original format to confirm it matches, then use the value in your study, code or debugging work." },
     ],
     faqs: [
@@ -846,15 +846,17 @@ export const toolContent: Record<string, PdfToolContent> = {
       { question: "What is the number 10 in binary?", answer: "1010. Binary counts with only 0 and 1, so 10 in decimal is one eight plus one two, written as 1010. Small numbers are the easiest way to learn the pattern — try converting 1, 2, 4 and 8 first, then build up from there." },
       { question: "What is hexadecimal used for?", answer: "It is the compact way to write binary — sixteen digits instead of two — which is why it appears in colour codes, memory addresses and data dumps. A web colour like #FF0000 is really three hexadecimal bytes, one each for red, green and blue, and converting it shows the same value in binary or decimal." },
       { question: "How do I convert binary back to text?", answer: "Choose binary as the format you are converting from and text as the target, and the tool shows the characters the bit patterns stand for. Convert the result back again to confirm it matches your original text, which is a good check that nothing was mistyped." },
+      { question: "What is 255 in binary?", answer: "11111111 — eight ones. 255 is 128 + 64 + 32 + 16 + 8 + 4 + 2 + 1, so every place in the byte is filled, which is why 255 is the largest value a single byte (8 bits) can hold." },
+      { question: "How do you convert binary to decimal?", answer: "Add up the place values where the digit is 1. The places double from the right — 1, 2, 4, 8, 16 and so on — so binary 1010 is 8 + 0 + 2 + 0 = 10. Or choose binary as the format you are converting from and decimal as the target, and the tool does the same sum for you." },
     ],
   },
   "roman-numeral-converter": {
     aboutText:
-      "Roman Numeral Converter turns numbers into Roman numerals and back, so you can read or write them with confidence — clock faces, book chapters, film credits, building dates and formal invitations — including the subtractive pairs that are easy to get wrong, like IV for 4 and IX for 9. Letters stand for values (I 1, V 5, X 10, L 50, C 100, D 500, M 1,000), added together except when a smaller letter before a larger one is subtracted. Traditional numerals work best up to 3,999. Check the result before committing it to print, stone or skin. It runs in your browser; your values never leave your device.",
+      "Roman Numeral Converter turns numbers into Roman numerals and back, and converts whole dates part by part — 12 December 2026 becomes XII · XII · MMXXVI — so you can read or write them with confidence: clock faces, book chapters, film credits, building dates, tattoos and formal invitations, including the subtractive pairs that are easy to get wrong, like IV for 4 and IX for 9. Letters stand for values (I 1, V 5, X 10, L 50, C 100, D 500, M 1,000), added together except when a smaller letter before a larger one is subtracted, and the converter shows that working step by step under every result. Below it you will find the seven symbols, a Roman numerals chart for 1 to 100, and a table of years in Roman numerals. Traditional numerals work best up to 3,999. Check the result before committing it to print, stone or skin. It runs in your browser; your values never leave your device.",
     steps: [
-      { title: "Enter a number or a numeral", description: "Type the number you want to convert, or the Roman numeral you want to decode." },
-      { title: "Choose the direction", description: "Convert number to numeral, or numeral back to number." },
-      { title: "Read and sanity-check", description: "If you entered a numeral, check the decimal value makes sense in its context." },
+      { title: "Enter a number, a numeral or a date", description: "Type the number you want to convert, the Roman numeral you want to decode, or the day, month and year of a date." },
+      { title: "Choose the direction", description: "Convert number to numeral, numeral back to number, or pick the date mode and choose the order (day-month-year or month-day-year) and separator." },
+      { title: "Read and sanity-check", description: "The step-by-step breakdown under the result shows how it is built — 2026 = 2000 + 20 + 6 = MM + XX + VI. If you entered a numeral, check the decimal value makes sense in its context." },
       { title: "Convert back to confirm", description: "Run the result back through the converter to confirm it returns to your original value, then use the checked numeral in your design, document or homework." },
     ],
     faqs: [
@@ -865,6 +867,10 @@ export const toolContent: Record<string, PdfToolContent> = {
       { question: "What is 1999 in Roman numerals?", answer: "MCMXCIX — M for 1,000, CM for 900, XC for 90 and IX for 9. Years in the 1900s are the trickiest to read because they use three subtractive pairs in a row, so converting the result back to a number is the best way to check it." },
       { question: "What does XII mean on a clock face?", answer: "12. Clock faces traditionally use Roman numerals, with XII at the top, III at 3, VI at 6 and IX at 9. Four is usually written as IIII on clocks rather than IV, which is a traditional exception rather than a mistake." },
       { question: "How do I read MCMLXXXIV?", answer: "As 1984 — M is 1,000, CM is 900, LXXX is 80 and IV is 4. Read the numeral left to right, adding each symbol except where a smaller symbol before a larger one is subtracted, and convert the result back to confirm the total." },
+      { question: "What is 2025 in Roman numerals?", answer: "MMXXV — MM for 2,000, XX for 20 and V for 5. The years table below the converter lists 2025 alongside the other years people look up most." },
+      { question: "What is 500 in Roman numerals?", answer: "D. It is one of the seven basic symbols: I is 1, V is 5, X is 10, L is 50, C is 100, D is 500 and M is 1,000." },
+      { question: "How do you write a date in Roman numerals?", answer: "Convert the day, month and year separately and join them with a separator — 12 December 2026 is XII · XII · MMXXVI. Use the date mode above to pick the order (day-month-year or month-day-year) and the separator (·, ., / or -), which is the format used on invitations, tattoos and memorials." },
+      { question: "What is XLIX?", answer: "49 — XL is 40 (50 minus 10) and IX is 9 (10 minus 1), so XLIX is 40 + 9. It is never written as IL, because I is only subtracted from V and X, not from L." },
     ],
   },
   "password-strength-checker": {

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { Input, Select, ResultPanel } from "@/components/ui";
 
 const finiteInput = (value: string) => value.trim() !== "" && Number.isFinite(Number(value));
@@ -224,6 +225,125 @@ function convertDataFormat(input: string, from: DataFormat, to: DataFormat): { o
   return { output: hexValue ? BigInt(`0x${hexValue}`).toString(10) : "0" };
 }
 
+// --- Roman numeral helpers (shared by the converter, the date mode and
+// the step-by-step breakdown) ---
+
+function numberToRoman(n: number): string {
+  if (n < 1 || n > 3999) return "Enter number between 1 and 3999";
+  const lookup: Record<string, number> = {
+    M: 1000,
+    CM: 900,
+    D: 500,
+    CD: 400,
+    C: 100,
+    XC: 90,
+    L: 50,
+    XL: 40,
+    X: 10,
+    IX: 9,
+    V: 5,
+    IV: 4,
+    I: 1,
+  };
+  let roman = "";
+  for (const i in lookup) {
+    while (n >= lookup[i]) {
+      roman += i;
+      n -= lookup[i];
+    }
+  }
+  return roman;
+}
+
+// Strict standard-form validation: rejects things like "IIII", "ABC" or
+// "MMMM" instead of silently returning a wrong number.
+function romanToNumber(value: string): number | null {
+  const normalized = value.trim().toUpperCase();
+  if (!normalized || !/^M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/.test(normalized)) return null;
+  const values: Record<string, number> = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 };
+  let total = 0;
+  for (let i = 0; i < normalized.length; i++) {
+    const current = values[normalized[i]];
+    const next = values[normalized[i + 1]] ?? 0;
+    total += current < next ? -current : current;
+  }
+  return total;
+}
+
+// Splits a number into its place-value parts with the Roman form of each,
+// e.g. 2026 -> [{ value: 2000, roman: "MM" }, { value: 20, roman: "XX" },
+// { value: 6, roman: "VI" }], so the page can show
+// "2026 = 2000 + 20 + 6 = MM + XX + VI = MMXXVI".
+function romanBreakdown(n: number): { value: number; roman: string }[] {
+  if (!Number.isInteger(n) || n < 1 || n > 3999) return [];
+  const parts: { value: number; roman: string }[] = [];
+  let place = 1;
+  let rest = n;
+  while (rest > 0) {
+    const digit = rest % 10;
+    if (digit > 0) {
+      const value = digit * place;
+      parts.unshift({ value, roman: numberToRoman(value) });
+    }
+    rest = Math.floor(rest / 10);
+    place *= 10;
+  }
+  return parts;
+}
+
+type RomanDateOrder = "dmy" | "mdy";
+
+// Converts a calendar date to Roman numerals part by part, e.g.
+// 12 Dec 2026 -> "XII · XII · MMXXVI". Returns an error for impossible
+// dates (31 February, month 13, year outside 1-3999, ...).
+function convertRomanDate(
+  day: number,
+  month: number,
+  year: number,
+  order: RomanDateOrder,
+  separator: string,
+): { output: string; error?: string } {
+  if (![day, month, year].every((v) => Number.isInteger(v))) {
+    return { output: "", error: "Enter the day, month and year as whole numbers." };
+  }
+  if (year < 1 || year > 3999) return { output: "", error: "Enter a year from 1 to 3999." };
+  if (month < 1 || month > 12) return { output: "", error: "Enter a month from 1 to 12." };
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  if (day < 1 || day > daysInMonth) {
+    return { output: "", error: `That month has ${daysInMonth} days in ${year} — check the day.` };
+  }
+  const parts =
+    order === "dmy"
+      ? [numberToRoman(day), numberToRoman(month), numberToRoman(year)]
+      : [numberToRoman(month), numberToRoman(day), numberToRoman(year)];
+  return { output: parts.join(` ${separator} `) };
+}
+
+// --- Shared reference-section pieces (light theme, existing tokens) ---
+
+const refHeading = "font-[family-name:var(--font-display)] text-xl font-bold text-[var(--ink)]";
+const refText = "mt-2 text-sm leading-relaxed text-[var(--ink-soft)]";
+const refTableWrap = "mt-4 overflow-x-auto rounded-[10px] border border-[var(--line)]";
+const refTable = "w-full border-collapse text-sm";
+const refTh = "bg-[var(--surface-sunk)] px-3 py-2 text-left font-semibold text-[var(--ink)]";
+const refTd = "border-t border-[var(--line)] px-3 py-2 text-[var(--ink-soft)]";
+const refMono = "font-mono font-semibold text-[var(--ink)]";
+
+const PairsWellWith: React.FC<{ links: { href: string; label: string }[] }> = ({ links }) => (
+  <p className={refText}>
+    Pairs well with:{" "}
+    {links.map((link, idx) => (
+      <React.Fragment key={link.href}>
+        {idx > 0 && " · "}
+        <Link href={link.href} className="font-medium text-[var(--accent)] hover:underline">
+          {link.label}
+        </Link>
+      </React.Fragment>
+    ))}
+  </p>
+);
+
 export const BinaryConverterTool: React.FC = () => {
   const [text, setText] = useState("Hello");
   const [fromFormat, setFromFormat] = useState<DataFormat>("text");
@@ -231,6 +351,21 @@ export const BinaryConverterTool: React.FC = () => {
 
   const { output, error } = convertDataFormat(text, fromFormat, toFormat);
   const toLabel = dataFormats.find((f) => f.id === toFormat)?.label ?? "Output";
+
+  // Reference tables (values generated from the same rules the converter
+  // uses, so the tables can never disagree with the tool).
+  const decimalRows = Array.from({ length: 33 }, (_, n) => ({
+    decimal: n,
+    binary: n.toString(2),
+    hex: n.toString(16).toUpperCase().padStart(2, "0"),
+  }));
+  const asciiRows = [
+    ..."ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789",
+  ].map((char) => ({
+    char,
+    decimal: char.charCodeAt(0),
+    binary: char.charCodeAt(0).toString(2).padStart(8, "0"),
+  }));
 
   return (
     <div className="space-y-6">
@@ -259,6 +394,120 @@ export const BinaryConverterTool: React.FC = () => {
           <pre className="font-mono text-xs break-all whitespace-pre-wrap">{output}</pre>
         </ResultPanel>
       )}
+
+      <section aria-label="Binary conversion examples and tables" className="space-y-8 pt-2">
+        <div>
+          <h2 className={refHeading}>Worked examples</h2>
+          <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-relaxed text-[var(--ink-soft)]">
+            <li>
+              <strong className={refMono}>10 in binary = 1010</strong> — 10 is one eight plus one two (8 + 2), so the
+              8s and 2s places are 1 and the 4s and 1s places are 0.
+            </li>
+            <li>
+              <strong className={refMono}>255 in binary = 11111111</strong> — 128 + 64 + 32 + 16 + 8 + 4 + 2 + 1, every
+              place filled. That is why 255 is the largest value one byte (8 bits) can hold.
+            </li>
+            <li>
+              <strong className={refMono}>Binary 1010 = 10</strong> — read the places left to right: 8 + 0 + 2 + 0 = 10.
+              To convert any binary number back to decimal, add up the place values where the digit is 1.
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <h2 className={refHeading}>Powers of two</h2>
+          <p className={refText}>
+            Every binary place is worth double the one to its right. These nine values build any number up to 511.
+          </p>
+          <div className={refTableWrap}>
+            <table className={refTable}>
+              <caption className="sr-only">Powers of two from 2 to the power 0 up to 2 to the power 8</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className={refTh}>Power</th>
+                  {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((p) => (
+                    <th key={p} scope="col" className={refTh}>2<sup>{p}</sup></th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row" className={refTd}>Value</th>
+                  {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((p) => (
+                    <td key={p} className={`${refTd} ${refMono}`}>{2 ** p}</td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <h2 className={refHeading}>Decimal, binary and hex table (0–32)</h2>
+          <p className={refText}>
+            The same value written three ways. Hexadecimal is the compact form of binary — four bits become one hex
+            digit — which is why it shows up in colour codes, memory addresses and data dumps.
+          </p>
+          <div className={refTableWrap}>
+            <table className={refTable}>
+              <caption className="sr-only">Decimal numbers 0 to 32 with their binary and hexadecimal equivalents</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className={refTh}>Decimal</th>
+                  <th scope="col" className={refTh}>Binary</th>
+                  <th scope="col" className={refTh}>Hex</th>
+                </tr>
+              </thead>
+              <tbody>
+                {decimalRows.map((row) => (
+                  <tr key={row.decimal}>
+                    <td className={refTd}>{row.decimal}</td>
+                    <td className={`${refTd} ${refMono}`}>{row.binary}</td>
+                    <td className={`${refTd} ${refMono}`}>{row.hex}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <h2 className={refHeading}>ASCII table — letters and digits in binary</h2>
+          <p className={refText}>
+            Text becomes binary through character codes: each letter and digit has an ASCII number, and that number
+            written in binary is the bit pattern. A is 65, which is 01000001.
+          </p>
+          <div className={refTableWrap}>
+            <table className={refTable}>
+              <caption className="sr-only">ASCII codes for A to Z, a to z and 0 to 9 in decimal and binary</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className={refTh}>Character</th>
+                  <th scope="col" className={refTh}>Decimal</th>
+                  <th scope="col" className={refTh}>Binary</th>
+                </tr>
+              </thead>
+              <tbody>
+                {asciiRows.map((row) => (
+                  <tr key={row.char}>
+                    <td className={`${refTd} ${refMono}`}>{row.char}</td>
+                    <td className={refTd}>{row.decimal}</td>
+                    <td className={`${refTd} ${refMono}`}>{row.binary}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <PairsWellWith
+          links={[
+            { href: "/tools/base64-encoder", label: "Base64 Encoder" },
+            { href: "/tools/sha256-generator", label: "SHA256 Generator" },
+            { href: "/tools/hash-generator", label: "Hash Generator" },
+          ]}
+        />
+      </section>
     </div>
   );
 };
@@ -267,54 +516,31 @@ export const BinaryConverterTool: React.FC = () => {
 export const RomanNumeralConverterTool: React.FC = () => {
   const [num, setNum] = useState("2026");
   const [direction, setDirection] = useState("toRoman");
-
-  const toRoman = (n: number) => {
-    if (n < 1 || n > 3999) return "Enter number between 1 and 3999";
-    const lookup: Record<string, number> = {
-      M: 1000,
-      CM: 900,
-      D: 500,
-      CD: 400,
-      C: 100,
-      XC: 90,
-      L: 50,
-      XL: 40,
-      X: 10,
-      IX: 9,
-      V: 5,
-      IV: 4,
-      I: 1,
-    };
-    let roman = "";
-    for (const i in lookup) {
-      while (n >= lookup[i]) {
-        roman += i;
-        n -= lookup[i];
-      }
-    }
-    return roman;
-  };
-
-  // Strict standard-form validation: rejects things like "IIII", "ABC" or
-  // "MMMM" instead of silently returning a wrong number.
-  const fromRoman = (value: string): number | null => {
-    const normalized = value.trim().toUpperCase();
-    if (!normalized || !/^M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/.test(normalized)) return null;
-    const values: Record<string, number> = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 };
-    let total = 0;
-    for (let i = 0; i < normalized.length; i++) {
-      const current = values[normalized[i]];
-      const next = values[normalized[i + 1]] ?? 0;
-      total += current < next ? -current : current;
-    }
-    return total;
-  };
+  const [day, setDay] = useState("12");
+  const [month, setMonth] = useState("12");
+  const [year, setYear] = useState("2026");
+  const [dateOrder, setDateOrder] = useState<RomanDateOrder>("dmy");
+  const [separator, setSeparator] = useState("·");
 
   const valid = direction === "toRoman"
     ? finiteInput(num) && Number.isInteger(Number(num)) && Number(num) >= 1 && Number(num) <= 3999
-    : num.trim() !== "" && fromRoman(num) !== null;
-  const roman = direction === "toRoman" && valid ? toRoman(Number(num)) : "";
-  const number = direction === "toNumber" && valid ? String(fromRoman(num)) : "";
+    : direction === "toNumber"
+      ? num.trim() !== "" && romanToNumber(num) !== null
+      : false;
+  const roman = direction === "toRoman" && valid ? numberToRoman(Number(num)) : "";
+  const number = direction === "toNumber" && valid ? String(romanToNumber(num)) : "";
+  const breakdown =
+    direction === "toRoman" && valid
+      ? romanBreakdown(Number(num))
+      : direction === "toNumber" && valid
+        ? romanBreakdown(Number(number))
+        : [];
+  const dateResult =
+    direction === "date" ? convertRomanDate(Number(day), Number(month), Number(year), dateOrder, separator) : null;
+
+  // Reference tables (generated with the same conversion the tool uses).
+  const chartRows = Array.from({ length: 25 }, (_, i) => [i + 1, i + 26, i + 51, i + 76]);
+  const yearRows = [1900, 1945, 1969, 1980, 1990, 1999, 2000, 2010, 2020, 2024, 2025, 2026, 2027, 2030];
 
   return (
     <div className="space-y-6">
@@ -325,22 +551,73 @@ export const RomanNumeralConverterTool: React.FC = () => {
         options={[
           { value: "toRoman", label: "Number → Roman Numeral" },
           { value: "toNumber", label: "Roman Numeral → Number" },
+          { value: "date", label: "Date → Roman Numerals" },
         ]}
       />
       {direction === "toRoman" ? (
         <Input label="Integer (1 - 3999)" type="number" min={1} max={3999} value={num} onChange={(e) => setNum(e.target.value)} />
-      ) : (
+      ) : direction === "toNumber" ? (
         <Input label="Roman Numeral (e.g. MMXXVI)" value={num} onChange={(e) => setNum(e.target.value)} />
+      ) : (
+        <div className="space-y-4">
+          <div className="grid grid-cols-3 gap-4">
+            <Input label="Day" type="number" min={1} max={31} value={day} onChange={(e) => setDay(e.target.value)} />
+            <Input label="Month" type="number" min={1} max={12} value={month} onChange={(e) => setMonth(e.target.value)} />
+            <Input label="Year" type="number" min={1} max={3999} value={year} onChange={(e) => setYear(e.target.value)} />
+          </div>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <Select
+              label="Date Order"
+              value={dateOrder}
+              onChange={(e) => setDateOrder(e.target.value as RomanDateOrder)}
+              options={[
+                { value: "dmy", label: "Day · Month · Year" },
+                { value: "mdy", label: "Month · Day · Year" },
+              ]}
+            />
+            <Select
+              label="Separator"
+              value={separator}
+              onChange={(e) => setSeparator(e.target.value)}
+              options={[
+                { value: "·", label: "· (middle dot)" },
+                { value: ".", label: ". (dot)" },
+                { value: "/", label: "/ (slash)" },
+                { value: "-", label: "- (hyphen)" },
+              ]}
+            />
+          </div>
+        </div>
       )}
 
-      {valid ? (
+      {direction === "date" ? (
+        dateResult && !dateResult.error ? (
+          <ResultPanel title="Date in Roman Numerals" status="live" copyValue={dateResult.output}>
+            <span className="font-mono text-4xl font-bold tracking-widest text-[var(--accent)]">{dateResult.output}</span>
+          </ResultPanel>
+        ) : (
+          <p role="alert">{dateResult?.error ?? "Enter a valid date."}</p>
+        )
+      ) : valid ? (
         direction === "toRoman" ? (
           <ResultPanel title="Roman Numeral Output" status="live" copyValue={roman}>
             <span className="font-mono text-4xl font-bold tracking-widest text-[var(--accent)]">{roman}</span>
+            {breakdown.length > 1 && (
+              <p className="mt-3 text-sm text-[var(--ink-soft)]">
+                Step by step: {Number(num)} = {breakdown.map((p) => p.value).join(" + ")} ={" "}
+                {breakdown.map((p) => p.roman).join(" + ")} = {roman}
+              </p>
+            )}
           </ResultPanel>
         ) : (
           <ResultPanel title="Number Output" status="live" copyValue={number}>
             <span className="font-mono text-4xl font-bold tracking-widest text-[var(--accent)]">{number}</span>
+            {breakdown.length > 1 && (
+              <p className="mt-3 text-sm text-[var(--ink-soft)]">
+                Step by step: {num.trim().toUpperCase()} = {breakdown.map((p) => p.roman).join(" + ")} ={" "}
+                {breakdown.map((p) => p.value).join(" + ")} = {number}
+              </p>
+            )}
           </ResultPanel>
         )
       ) : direction === "toRoman" ? (
@@ -348,6 +625,116 @@ export const RomanNumeralConverterTool: React.FC = () => {
       ) : (
         <p role="alert">Enter a valid Roman numeral using the letters I, V, X, L, C, D and M in standard form (for example MMXXVI).</p>
       )}
+
+      <section aria-label="Roman numeral symbols, chart and years" className="space-y-8 pt-2">
+        <div>
+          <h2 className={refHeading}>The seven Roman numeral symbols</h2>
+          <p className={refText}>
+            Every Roman numeral is built from seven letters. A smaller letter before a larger one is subtracted instead
+            of added — that is why 4 is IV (5 − 1) and 9 is IX (10 − 1), not IIII and VIIII.
+          </p>
+          <div className={refTableWrap}>
+            <table className={refTable}>
+              <caption className="sr-only">Roman numeral symbols and their values, plus the subtractive pairs</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className={refTh}>Symbol</th>
+                  {["I", "V", "X", "L", "C", "D", "M"].map((s) => (
+                    <th key={s} scope="col" className={refTh}>{s}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row" className={refTd}>Value</th>
+                  {[1, 5, 10, 50, 100, 500, 1000].map((v) => (
+                    <td key={v} className={`${refTd} ${refMono}`}>{v.toLocaleString("en-US")}</td>
+                  ))}
+                </tr>
+                <tr>
+                  <th scope="row" className={refTd}>Subtractive pair</th>
+                  <td className={`${refTd} ${refMono}`} colSpan={7}>
+                    IV = 4 · IX = 9 · XL = 40 · XC = 90 · CD = 400 · CM = 900
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <h2 className={refHeading}>Roman numerals chart 1–100</h2>
+          <div className={refTableWrap}>
+            <table className={refTable}>
+              <caption className="sr-only">Roman numerals for the numbers 1 to 100</caption>
+              <thead>
+                <tr>
+                  {[0, 1, 2, 3].map((col) => (
+                    <React.Fragment key={col}>
+                      <th scope="col" className={refTh}>Number</th>
+                      <th scope="col" className={refTh}>Roman</th>
+                    </React.Fragment>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {chartRows.map((row) => (
+                  <tr key={row[0]}>
+                    {row.map((n) => (
+                      <React.Fragment key={n}>
+                        <td className={refTd}>{n}</td>
+                        <td className={`${refTd} ${refMono}`}>{numberToRoman(n)}</td>
+                      </React.Fragment>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <h2 className={refHeading}>Years in Roman numerals</h2>
+          <p className={refText}>
+            Years are the most common Roman numerals people look up — for tattoos, invitations, building dates and film
+            credits. 2026 is MMXXVI and 2025 is MMXXV.
+          </p>
+          <div className={refTableWrap}>
+            <table className={refTable}>
+              <caption className="sr-only">Selected years from 1900 to 2030 written in Roman numerals</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className={refTh}>Year</th>
+                  <th scope="col" className={refTh}>Roman</th>
+                  <th scope="col" className={refTh}>Year</th>
+                  <th scope="col" className={refTh}>Roman</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from({ length: Math.ceil(yearRows.length / 2) }, (_, i) => [
+                  yearRows[i],
+                  yearRows[i + Math.ceil(yearRows.length / 2)],
+                ]).map(([a, b]) => (
+                  <tr key={a}>
+                    <td className={refTd}>{a}</td>
+                    <td className={`${refTd} ${refMono}`}>{numberToRoman(a)}</td>
+                    <td className={refTd}>{b}</td>
+                    <td className={`${refTd} ${refMono}`}>{numberToRoman(b)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <PairsWellWith
+          links={[
+            { href: "/tools/binary-converter", label: "Binary Converter" },
+            { href: "/tools/age-calculator", label: "Age Calculator" },
+            { href: "/tools/date-calculator", label: "Date Calculator" },
+          ]}
+        />
+      </section>
     </div>
   );
 };

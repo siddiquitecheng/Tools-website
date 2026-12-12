@@ -639,14 +639,14 @@ const seoOverrides: Record<string, { title: string; description: string }> = {
       "Data storage converter online free: convert bits, bytes, kilobytes, megabytes, and gigabytes instantly. No signup, free, runs in your browser.",
   },
   "binary-converter": {
-    title: "Binary Converter Online Free — Text, Hex & Decimal",
+    title: "Binary Converter — Text, Decimal & Hex with Tables",
     description:
-      "Binary converter online free: convert between text, binary, hex, and decimal instantly, for learning and debugging. No signup, free, browser-based.",
+      "Binary converter online free: convert between text, binary, decimal and hex instantly, with worked examples, a decimal-binary-hex table and an ASCII table. No signup, free, browser-based.",
   },
   "roman-numeral-converter": {
-    title: "Roman Numeral Converter Online Free — Numbers to Roman",
+    title: "Roman Numeral Converter — Numbers, Dates & Chart 1-100",
     description:
-      "Roman numeral converter online free: convert numbers to and from Roman numerals instantly, for dates, chapters, and clocks. No signup, free.",
+      "Roman numeral converter online free: convert numbers and dates to and from Roman numerals, with a step-by-step breakdown, symbols table and 1-100 chart. No signup, free.",
   },
   "age-calculator": {
     title: "Age Calculator Online Free — Calculate Your Exact Age",
